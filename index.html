@@ -426,6 +426,17 @@
             </div>
 
             <div class="space-y-1.5">
+                <div class="flex items-center justify-between gap-2">
+                    <label class="block text-xs font-bold text-slate-700">Ngày & Giờ chụp / Đánh giá</label>
+                    <button type="button" onclick="setUpdateDateTimeNow()" class="text-[11px] font-bold text-sky-600 hover:underline">
+                        Đặt lại hiện tại
+                    </button>
+                </div>
+                <input type="datetime-local" id="upd-datetime"
+                    class="w-full px-3.5 py-2 rounded-xl border border-slate-200 bg-slate-50 text-xs sm:text-sm font-semibold text-slate-800 focus:bg-white focus:ring-2 focus:ring-sky-500 focus:outline-none">
+            </div>
+
+            <div class="space-y-1.5">
                 <label class="block text-xs font-bold text-slate-700">Mốc đánh giá lâm sàng</label>
                 <div class="grid grid-cols-2 sm:grid-cols-3 gap-2" id="upd-milestones-grid"></div>
             </div>
@@ -1389,8 +1400,8 @@
                         if (!locSes) {
                             sesMap.set(s.id, s);
                         } else {
-                            const srvReady = (s.photos || []).some(ph => ph.dataUrl && !ph.dataUrl.startsWith('data:image'));
-                            const locBase64 = (locSes.photos || []).some(ph => ph.dataUrl && ph.dataUrl.startsWith('data:image'));
+                            const srvReady = (s.photos || []).some(ph => ph.dataUrl && !ph.dataUrl.startsWith('data:'));
+                            const locBase64 = (locSes.photos || []).some(ph => ph.dataUrl && ph.dataUrl.startsWith('data:'));
                             if ((srv.updatedAt || 0) >= (loc.updatedAt || 0) || (srvReady && locBase64) || (s.photos || []).length > (locSes.photos || []).length) {
                                 sesMap.set(s.id, s);
                             }
@@ -1426,18 +1437,23 @@
             return `https://lh3.googleusercontent.com/d/${fileId}=w${numWidth}`;
         }
 
-        function getOrFetchPhotoDataUrl(fileId) {
+        function getOrFetchPhotoDataUrl(fileId, onProgress) {
             if (!fileId) return Promise.resolve('');
-            if (state.photoDataCache[fileId]) return Promise.resolve(state.photoDataCache[fileId]);
+            if (state.photoDataCache[fileId]) {
+                if (onProgress) onProgress(100);
+                return Promise.resolve(state.photoDataCache[fileId]);
+            }
             if (!state.appsScriptUrl) return Promise.resolve('');
 
             let req = pendingPhotoFetches.get(fileId);
             if (!req) {
-                req = fetchPhotoViaAppsScript(fileId).then(dataUrl => {
+                if (onProgress) onProgress(30);
+                req = fetchPhotoViaAppsScript(fileId, onProgress).then(dataUrl => {
                     if (dataUrl) {
                         state.photoDataCache[fileId] = dataUrl;
                         saveCachedPhotoIDB(fileId, dataUrl);
                     }
+                    if (onProgress) onProgress(100);
                     return dataUrl;
                 }).finally(() => pendingPhotoFetches.delete(fileId));
                 pendingPhotoFetches.set(fileId, req);
@@ -1445,39 +1461,139 @@
             return req;
         }
 
-        window.handleDriveImgError = function(imgEl, rawUrl) {
+        // Vòng tròn phần trăm (%) cho từng ô ảnh / video đang tải
+        const mediaProgressTimers = new Map();
+        function renderCircularProgressHtml(domId, label = 'Đang tải') {
+            return `
+            <div id="${domId}" class="absolute inset-0 z-10 bg-slate-900/80 backdrop-blur-[2px] flex flex-col items-center justify-center text-white p-2 transition-opacity duration-200">
+                <div class="relative w-12 h-12 flex items-center justify-center">
+                    <svg class="w-12 h-12 -rotate-90" viewBox="0 0 36 36">
+                        <circle cx="18" cy="18" r="15.5" fill="none" stroke="rgba(255,255,255,0.2)" stroke-width="3"></circle>
+                        <circle id="${domId}-ring" cx="18" cy="18" r="15.5" fill="none" stroke="#38bdf8" stroke-width="3"
+                            stroke-dasharray="97.4" stroke-dashoffset="85" stroke-linecap="round" class="transition-all duration-200"></circle>
+                    </svg>
+                    <span id="${domId}-pct" class="absolute text-[10px] font-extrabold text-sky-300">12%</span>
+                </div>
+                <span class="text-[10px] font-semibold text-slate-200 mt-1 text-center leading-tight">${escapeHtml(label)}</span>
+            </div>`;
+        }
+
+        function updateMediaCircleProgress(domId, pct) {
+            const box = document.getElementById(domId);
+            if (!box) return;
+            const clamped = Math.max(0, Math.min(100, Math.round(pct)));
+            const pctEl = document.getElementById(domId + '-pct');
+            const ringEl = document.getElementById(domId + '-ring');
+            if (pctEl) pctEl.textContent = clamped + '%';
+            if (ringEl) {
+                const offset = 97.4 - (97.4 * clamped) / 100;
+                ringEl.style.strokeDashoffset = String(offset);
+            }
+            if (clamped >= 100) {
+                if (mediaProgressTimers.has(domId)) {
+                    clearInterval(mediaProgressTimers.get(domId));
+                    mediaProgressTimers.delete(domId);
+                }
+                box.style.opacity = '0';
+                setTimeout(() => box.remove(), 220);
+            }
+        }
+
+        function startSimulatedMediaProgress(domId, maxBeforeDone = 88) {
+            let cur = 12;
+            updateMediaCircleProgress(domId, cur);
+            if (mediaProgressTimers.has(domId)) clearInterval(mediaProgressTimers.get(domId));
+            const t = setInterval(() => {
+                if (!document.getElementById(domId)) {
+                    clearInterval(t);
+                    mediaProgressTimers.delete(domId);
+                    return;
+                }
+                if (cur < maxBeforeDone) {
+                    cur += Math.max(2, Math.round((maxBeforeDone - cur) / 5));
+                    if (cur > maxBeforeDone) cur = maxBeforeDone;
+                    updateMediaCircleProgress(domId, cur);
+                }
+            }, 300);
+            mediaProgressTimers.set(domId, t);
+        }
+
+        // Tải luồng Video trực tiếp qua Apps Script để không bao giờ bị chặn quyền Google Drive
+        async function hydrateDriveVideoElement(videoEl, rawUrl, progressDomId) {
+            if (!videoEl) return;
+            const fid = extractDriveFileId(rawUrl);
+            if (!fid) {
+                updateMediaCircleProgress(progressDomId, 100);
+                return;
+            }
+            if (state.photoDataCache[fid]) {
+                videoEl.src = state.photoDataCache[fid];
+                updateMediaCircleProgress(progressDomId, 100);
+                return;
+            }
+            startSimulatedMediaProgress(progressDomId, 90);
+            try {
+                const dataUrl = await getOrFetchPhotoDataUrl(fid, (p) => updateMediaCircleProgress(progressDomId, p));
+                if (dataUrl && dataUrl.startsWith('data:')) {
+                    videoEl.src = dataUrl;
+                    updateMediaCircleProgress(progressDomId, 100);
+                } else {
+                    // Dự phòng mở link trực tiếp từ Drive nếu tệp quá lớn
+                    videoEl.src = `https://drive.google.com/uc?export=download&id=${fid}`;
+                    updateMediaCircleProgress(progressDomId, 100);
+                }
+            } catch (e) {
+                videoEl.src = `https://drive.google.com/uc?export=download&id=${fid}`;
+                updateMediaCircleProgress(progressDomId, 100);
+            }
+        }
+
+        window.handleDriveImgError = function(imgEl, rawUrl, progressDomId = '') {
             if (!imgEl) return;
             const step = parseInt(imgEl.dataset.retryStep || '0', 10);
             const fileId = extractDriveFileId(rawUrl || imgEl.src);
-            if (!fileId) return;
+            if (!fileId) {
+                if (progressDomId) updateMediaCircleProgress(progressDomId, 100);
+                return;
+            }
 
             if (state.photoDataCache[fileId]) {
                 imgEl.src = state.photoDataCache[fileId];
+                if (progressDomId) updateMediaCircleProgress(progressDomId, 100);
                 return;
             }
             if (step === 0) {
                 imgEl.dataset.retryStep = '1';
+                if (progressDomId) updateMediaCircleProgress(progressDomId, 45);
                 imgEl.src = `https://drive.google.com/thumbnail?id=${fileId}&sz=w1000`;
             } else if (step === 1) {
                 imgEl.dataset.retryStep = '2';
+                if (progressDomId) updateMediaCircleProgress(progressDomId, 68);
                 const lbPct = document.getElementById('lb-loading-pct');
                 if (imgEl.id === 'lb-image' && lbPct) lbPct.textContent = 'Đang tải ảnh gốc từ Drive... 75%';
-                getOrFetchPhotoDataUrl(fileId).then(dataUrl => {
+                getOrFetchPhotoDataUrl(fileId, (p) => {
+                    if (progressDomId) updateMediaCircleProgress(progressDomId, p);
+                }).then(dataUrl => {
                     if (dataUrl) {
                         imgEl.src = dataUrl;
                         if (imgEl.id === 'lb-image') document.getElementById('lb-loading-badge')?.classList.add('hidden');
                     }
-                }).catch(() => {});
+                    if (progressDomId) updateMediaCircleProgress(progressDomId, 100);
+                }).catch(() => {
+                    if (progressDomId) updateMediaCircleProgress(progressDomId, 100);
+                });
             }
         };
 
-        function fetchPhotoViaAppsScript(fileId) {
+        function fetchPhotoViaAppsScript(fileId, onProgress) {
             return new Promise((resolve, reject) => {
                 const cbName = 'cb_photo_' + Date.now() + '_' + Math.floor(Math.random() * 10000);
                 const script = document.createElement('script');
-                const timer = setTimeout(() => { delete window[cbName]; script.remove(); reject(new Error('Timeout')); }, 15000);
+                const timer = setTimeout(() => { delete window[cbName]; script.remove(); reject(new Error('Timeout')); }, 25000);
+                if (onProgress) onProgress(55);
                 window[cbName] = (res) => {
                     clearTimeout(timer); delete window[cbName]; script.remove();
+                    if (onProgress) onProgress(95);
                     resolve(res && res.dataUrl ? res.dataUrl : '');
                 };
                 const sep = state.appsScriptUrl.includes('?') ? '&' : '?';
@@ -1658,13 +1774,8 @@
                 });
 
                 if (newPhotoTasks.length > 0) {
-                    for (let i = 0; i < newPhotoTasks.length; i++) {
-                        const task = newPhotoTasks[i];
+                    const uploadOneTask = async (task, idx) => {
                         const isVid = isVideoMediaItem(task.photo);
-                        const startPct = Math.round(25 + (i / newPhotoTasks.length) * 65);
-                        const endPct = Math.round(25 + ((i + 0.9) / newPhotoTasks.length) * 65);
-                        setGlobalProgress(startPct, `Đang tải ${isVid ? 'video' : 'ảnh'} ${i + 1}/${newPhotoTasks.length} lên Drive...`, endPct);
-                        updateLiveSyncBadge('syncing', `Đang tải ${isVid ? 'video' : 'ảnh'} ${i + 1}/${newPhotoTasks.length} (${startPct}%)...`);
                         const singlePhotoPatient = {
                             id: patientObj.id,
                             driveFolderId: patientObj.driveFolderId || '',
@@ -1713,13 +1824,23 @@
                                 }).catch(() => {});
                             }
                         }
+                        const donePct = Math.round(25 + ((idx + 1) / newPhotoTasks.length) * 68);
+                        setGlobalProgress(donePct, `Đã đẩy ${idx + 1}/${newPhotoTasks.length} tệp lên Drive...`);
+                        updateLiveSyncBadge('syncing', `Đang đồng bộ (${donePct}%)...`);
+                    };
+
+                    // Đẩy song song theo nhóm 3 tệp để tăng tốc độ đồng bộ lên Drive gấp 3 lần
+                    const CONCURRENCY = 3;
+                    for (let i = 0; i < newPhotoTasks.length; i += CONCURRENCY) {
+                        const batch = newPhotoTasks.slice(i, i + CONCURRENCY);
+                        await Promise.all(batch.map((t, bIdx) => uploadOneTask(t, i + bIdx)));
                     }
                     showToast(`Đã đồng bộ đầy đủ ${newPhotoTasks.length} tệp hình ảnh/video lên Google Drive!`, 'success');
                 }
 
-                setTimeout(() => { state.lastMutationTime = 0; syncFromGoogleCloud(true); }, 1800);
+                setTimeout(() => { state.lastMutationTime = 0; syncFromGoogleCloud(true); }, 900);
                 updateLiveSyncBadge('ok', `Đã đồng bộ (${state.patients.length} ca)`);
-                hideGlobalProgress(400);
+                hideGlobalProgress(350);
             } catch (e) {
                 updateLiveSyncBadge('error', 'Lưu tạm trên máy');
                 hideGlobalProgress(200);
@@ -1994,6 +2115,16 @@
         }
 
         // ================= UPDATE SESSION & CAMERA CAPTURE =================
+        function toDateTimeLocalValue(d) {
+            const pad = (n) => String(n).padStart(2, '0');
+            return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+        }
+
+        function setUpdateDateTimeNow() {
+            const el = document.getElementById('upd-datetime');
+            if (el) el.value = toDateTimeLocalValue(new Date());
+        }
+
         function openUpdateModal(patientId) {
             const pt = state.patients.find(p => p.id === patientId);
             if (!pt) return;
@@ -2008,6 +2139,7 @@
             document.getElementById('upd-patient-sub').textContent = `${pt.bed ? pt.bed + ' • ' : ''}${pt.diagnosis || ''}`;
             document.getElementById('upd-actor-name').textContent = getDoctorName(state.currentDoctorId);
             document.getElementById('upd-note').value = '';
+            setUpdateDateTimeNow();
 
             renderUpdateFormOptions();
             renderUpdatePhotosPreview();
@@ -2300,10 +2432,14 @@
                 return;
             }
 
+            const dtRaw = document.getElementById('upd-datetime')?.value;
+            const chosenDate = dtRaw ? new Date(dtRaw) : new Date();
+            const validDate = isNaN(chosenDate.getTime()) ? new Date() : chosenDate;
+
             const newSession = {
                 id: 'ses-' + Date.now() + '-' + Math.floor(Math.random() * 1000),
-                timestamp: Date.now(),
-                date: formatDateTimeVN(new Date()),
+                timestamp: validDate.getTime(),
+                date: formatDateTimeVN(validDate),
                 milestone: state.updMilestone,
                 statuses: [...state.updStatuses],
                 methods: [...state.updMethods],
@@ -2315,6 +2451,7 @@
 
             if (!pt.sessions) pt.sessions = [];
             pt.sessions.push(newSession);
+            pt.sessions.sort((a, b) => (a.timestamp || 0) - (b.timestamp || 0));
             pt.updatedAt = Date.now();
 
             await saveLocalData();
@@ -2412,18 +2549,24 @@
                                 ${ses.photos.map((ph, pIdx) => {
                                     const isVid = isVideoMediaItem(ph);
                                     const caption = `${pt.name} - ${ses.milestone || ''} (${ses.date || ''}) - ${isVid ? 'Video' : 'Góc'} ${pIdx + 1}`;
+                                    const progDomId = `media-prog-${ses.id}-${ph.id}-${pIdx}`.replace(/[^a-zA-Z0-9_-]/g, '');
                                     if (isVid) {
                                         const isLocalVid = ph.dataUrl.startsWith('data:video');
+                                        const fid = extractDriveFileId(ph.dataUrl);
+                                        const cachedVid = fid && state.photoDataCache[fid] ? state.photoDataCache[fid] : '';
+                                        const needFetchVid = !isLocalVid && !cachedVid;
                                         return `
                                         <div class="relative rounded-xl overflow-hidden border border-slate-300 aspect-square bg-slate-950 group">
-                                            ${isLocalVid
-                                                ? `<video src="${ph.dataUrl}" controls playsinline class="w-full h-full object-contain"></video>`
-                                                : `<iframe src="${getDriveVideoEmbedUrl(ph.dataUrl)}" class="w-full h-full border-0" allow="autoplay; fullscreen"></iframe>`
-                                            }
-                                            <span class="absolute top-1.5 left-1.5 px-2 py-0.5 rounded bg-indigo-600/90 text-white text-[10px] font-bold pointer-events-none">Video</span>
+                                            ${needFetchVid ? renderCircularProgressHtml(progDomId, 'Đang tải video') : ''}
+                                            <video id="vid-el-${progDomId}"
+                                                ${isLocalVid ? `src="${ph.dataUrl}"` : (cachedVid ? `src="${cachedVid}"` : `data-drive-url="${escapeHtml(ph.dataUrl)}"`)}
+                                                controls playsinline preload="metadata"
+                                                onloadeddata="updateMediaCircleProgress('${progDomId}', 100)"
+                                                class="w-full h-full object-contain"></video>
+                                            <span class="absolute top-1.5 left-1.5 px-2 py-0.5 rounded bg-indigo-600/90 text-white text-[10px] font-bold pointer-events-none z-20">Video</span>
                                             ${isAdminUser() ? `
                                                 <button onclick="requestDeletePhoto('${pt.id}', '${ses.id}', '${ph.id}')" title="Xóa video này"
-                                                    class="absolute top-1.5 right-1.5 p-1.5 rounded-lg bg-black/75 hover:bg-rose-600 text-white transition z-10">
+                                                    class="absolute top-1.5 right-1.5 p-1.5 rounded-lg bg-black/75 hover:bg-rose-600 text-white transition z-20">
                                                     <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
                                                 </button>
                                             ` : ''}
@@ -2431,15 +2574,18 @@
                                         `;
                                     }
                                     const thumbUrl = normalizeDriveImageUrl(ph.dataUrl, 'w800');
+                                    const isCachedImg = ph.dataUrl.startsWith('data:image') || (extractDriveFileId(ph.dataUrl) && state.photoDataCache[extractDriveFileId(ph.dataUrl)]);
                                     return `
                                     <div class="relative rounded-xl overflow-hidden border border-slate-200 aspect-square bg-slate-200 group">
+                                        ${!isCachedImg ? renderCircularProgressHtml(progDomId, 'Đang tải ảnh') : ''}
                                         <img src="${thumbUrl}" alt="${escapeHtml(caption)}"
-                                            onerror="handleDriveImgError(this, '${escapeHtml(ph.dataUrl)}')"
+                                            onload="updateMediaCircleProgress('${progDomId}', 100)"
+                                            onerror="handleDriveImgError(this, '${escapeHtml(ph.dataUrl)}', '${progDomId}')"
                                             onclick="openBriefingLightbox('${escapeHtml(ph.dataUrl)}', '${escapeHtml(caption)}')"
                                             class="w-full h-full object-cover cursor-pointer group-hover:scale-105 transition">
                                         ${isAdminUser() ? `
                                             <button onclick="requestDeletePhoto('${pt.id}', '${ses.id}', '${ph.id}')" title="Xóa ảnh này"
-                                                class="absolute top-1.5 right-1.5 p-1.5 rounded-lg bg-black/65 hover:bg-rose-600 text-white transition">
+                                                class="absolute top-1.5 right-1.5 p-1.5 rounded-lg bg-black/65 hover:bg-rose-600 text-white transition z-20">
                                                 <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
                                             </button>
                                         ` : ''}
@@ -2454,6 +2600,18 @@
 
             document.getElementById('detail-modal').classList.remove('hidden');
             lucide.createIcons();
+
+            // Kích hoạt tải luồng cho các video từ Drive kèm vòng tròn phần trăm
+            document.querySelectorAll('#det-timeline video[data-drive-url]').forEach(vEl => {
+                const rawUrl = vEl.getAttribute('data-drive-url');
+                const progId = vEl.id.replace('vid-el-', '');
+                hydrateDriveVideoElement(vEl, rawUrl, progId);
+            });
+            // Kích hoạt vòng tròn phần trăm cho các ảnh đang chờ tải từ Drive
+            document.querySelectorAll('#det-timeline [id^="media-prog-"]').forEach(box => {
+                if (box.id.endsWith('-pct') || box.id.endsWith('-ring')) return;
+                startSimulatedMediaProgress(box.id, 85);
+            });
         }
 
         function openUpdateFromDetail() {
