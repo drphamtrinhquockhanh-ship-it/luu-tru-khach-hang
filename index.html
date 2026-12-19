@@ -296,7 +296,7 @@
     </div>
 
     <!-- ================= MODAL 2: ADD / EDIT PATIENT ================= -->
-    <div id="new-patient-modal" class="fixed inset-0 z-50 hidden bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
+    <div id="new-patient-modal" class="fixed inset-0 z-[60] hidden bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
         <div class="bg-white rounded-2xl max-w-lg w-full p-5 sm:p-6 shadow-2xl space-y-4 my-auto animate-fade-in">
             <div class="flex items-center justify-between border-b border-slate-100 pb-3">
                 <h2 id="np-modal-title" class="text-lg font-extrabold text-slate-900">Thêm Khách Hàng / Bệnh Nhân Mới</h2>
@@ -310,13 +310,14 @@
                 <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
                     <div class="sm:col-span-2">
                         <label class="block text-xs font-bold text-slate-700 mb-1">Họ và tên khách hàng / bệnh nhân *</label>
-                        <input type="text" id="np-name" required placeholder="VD: Nguyễn Văn A"
-                            class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm font-semibold focus:ring-2 focus:ring-sky-500 focus:outline-none">
+                        <input type="text" id="np-name" required placeholder="VD: NGUYỄN VĂN A"
+                            oninput="this.value = this.value.toUpperCase()"
+                            class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm font-semibold uppercase focus:ring-2 focus:ring-sky-500 focus:outline-none">
                     </div>
                     <div>
-                        <label class="block text-xs font-bold text-slate-700 mb-1">Năm sinh</label>
-                        <input type="number" id="np-birth" placeholder="1985" min="1900" max="2026"
-                            class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:ring-2 focus:ring-sky-500 focus:outline-none">
+                        <label class="block text-xs font-bold text-slate-700 mb-1">Ngày tháng năm sinh</label>
+                        <input type="date" id="np-birth"
+                            class="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm focus:ring-2 focus:ring-sky-500 focus:outline-none">
                     </div>
                 </div>
 
@@ -702,21 +703,21 @@
 
             <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
                 <button onclick="setLightboxTool('laser')" id="lb-tool-laser"
-                    class="px-2.5 py-1.5 rounded-lg bg-indigo-600 text-white text-xs font-bold flex items-center gap-1">
+                    class="lb-draw-tool px-2.5 py-1.5 rounded-lg bg-indigo-600 text-white text-xs font-bold flex items-center gap-1">
                     <i data-lucide="mouse-pointer-2" class="w-3.5 h-3.5"></i>
                     <span class="hidden sm:inline">Laser</span>
                 </button>
                 <button onclick="setLightboxTool('pen')" id="lb-tool-pen"
-                    class="px-2.5 py-1.5 rounded-lg bg-slate-800 text-slate-300 hover:text-white text-xs font-bold flex items-center gap-1">
+                    class="lb-draw-tool px-2.5 py-1.5 rounded-lg bg-slate-800 text-slate-300 hover:text-white text-xs font-bold flex items-center gap-1">
                     <i data-lucide="pen-tool" class="w-3.5 h-3.5"></i>
                     <span class="hidden sm:inline">Vẽ đường mổ</span>
                 </button>
                 <button onclick="undoLightboxStroke()" title="Hoàn tác nét vẽ"
-                    class="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300">
+                    class="lb-draw-tool p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300">
                     <i data-lucide="undo-2" class="w-4 h-4"></i>
                 </button>
                 <button onclick="clearLightboxCanvas()" title="Xóa hết nét vẽ"
-                    class="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300">
+                    class="lb-draw-tool p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300">
                     <i data-lucide="eraser" class="w-4 h-4"></i>
                 </button>
                 <button onclick="shareOrSaveCurrentLightboxPhoto()"
@@ -744,7 +745,36 @@
                     onload="document.getElementById('lb-loading-badge')?.classList.add('hidden'); resizeLightboxCanvas();"
                     onerror="handleDriveImgError(this, state.lbPhotoUrl)"
                     class="max-w-full max-h-[84vh] object-contain rounded-lg select-none pointer-events-none">
+                <video id="lb-video" controls playsinline
+                    class="hidden max-w-full max-h-[84vh] w-full rounded-lg bg-black"></video>
                 <canvas id="lb-canvas" class="absolute inset-0 w-full h-full cursor-crosshair touch-none"></canvas>
+            </div>
+        </div>
+    </div>
+
+    <!-- ================= MODAL 11: EDIT SESSION DATE ================= -->
+    <div id="edit-session-date-modal" class="fixed inset-0 z-[65] hidden bg-slate-900/70 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-sm w-full p-5 shadow-2xl space-y-4 animate-fade-in">
+            <div class="flex items-center justify-between border-b border-slate-100 pb-2.5">
+                <h3 class="text-base font-extrabold text-slate-900">Sửa ngày giờ đợt chụp</h3>
+                <button onclick="closeModal('edit-session-date-modal')" class="p-1.5 rounded-lg hover:bg-slate-100 text-slate-500">
+                    <i data-lucide="x" class="w-4 h-4"></i>
+                </button>
+            </div>
+            <div class="space-y-2">
+                <label class="block text-xs font-bold text-slate-700">Chọn lại ngày & giờ thực tế</label>
+                <input type="datetime-local" id="edit-ses-datetime"
+                    class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-sm font-semibold text-slate-800 focus:bg-white focus:ring-2 focus:ring-sky-500 focus:outline-none">
+            </div>
+            <div class="flex items-center justify-end gap-2 pt-1">
+                <button onclick="closeModal('edit-session-date-modal')"
+                    class="px-4 py-2 rounded-xl bg-slate-100 text-slate-700 text-xs font-bold">
+                    Hủy
+                </button>
+                <button onclick="saveEditedSessionDate()"
+                    class="px-4 py-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold">
+                    Lưu ngày mới
+                </button>
             </div>
         </div>
     </div>
@@ -815,9 +845,9 @@
         <div class="bg-white rounded-2xl max-w-sm w-full p-5 shadow-2xl space-y-3 animate-fade-in">
             <h3 id="delete-modal-title" class="text-base font-extrabold text-rose-600">Xác nhận xóa vĩnh viễn?</h3>
             <p id="delete-modal-desc" class="text-xs text-slate-600">
-                Dữ liệu và tệp tin đã chọn sẽ bị xóa khỏi ứng dụng và đồng bộ xóa trên Google Drive. Vui lòng nhập mật khẩu quản trị để xác nhận:
+                Dữ liệu và hình ảnh đã chọn sẽ bị xóa khỏi ứng dụng và đồng bộ xóa trên Google Drive. Vui lòng nhập mật khẩu để xác nhận:
             </p>
-            <input type="password" id="delete-patient-password" placeholder="Nhập mật khẩu quản trị..." autocomplete="new-password" autocapitalize="none"
+            <input type="password" id="delete-patient-password" placeholder="Nhập mật khẩu xác nhận..." autocomplete="new-password" autocapitalize="none"
                 onkeydown="if(event.key==='Enter'){event.preventDefault();confirmDeleteAction();}"
                 class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-rose-500 focus:outline-none">
             <div class="flex items-center justify-end gap-2 pt-2">
@@ -2048,8 +2078,8 @@
             document.getElementById('np-edit-id').value = pt.id;
             document.getElementById('np-modal-title').textContent = 'Chỉnh Sửa Thông Tin Khách Hàng';
             document.getElementById('np-submit-btn').textContent = 'Lưu Thay Đổi Thông Tin';
-            document.getElementById('np-name').value = pt.name || '';
-            document.getElementById('np-birth').value = pt.birthYear || '';
+            document.getElementById('np-name').value = (pt.name || '').toUpperCase();
+            document.getElementById('np-birth').value = normalizeBirthDateInput(pt.birthYear);
             document.getElementById('np-gender').value = pt.gender || 'Nam';
             document.getElementById('np-bed').value = pt.bed || '';
             document.getElementById('np-hsba').value = pt.hsba || '';
@@ -2060,7 +2090,7 @@
 
         async function handleCreateOrUpdatePatient(e) {
             e.preventDefault();
-            const name = document.getElementById('np-name').value.trim();
+            const name = document.getElementById('np-name').value.trim().toUpperCase();
             if (!name) return;
 
             const editId = document.getElementById('np-edit-id').value.trim();
@@ -2476,7 +2506,7 @@
             document.getElementById('det-name').textContent = pt.name;
             document.getElementById('det-doctor-select').value = pt.doctorId || 'bs-khanh';
             document.getElementById('det-meta').textContent = [
-                pt.birthYear ? `SN ${pt.birthYear}` : '',
+                pt.birthYear ? `NS: ${formatBirthDateVN(pt.birthYear)}` : '',
                 pt.gender || '',
                 pt.bed ? `Giường: ${pt.bed}` : '',
                 pt.hsba ? `HSBA: ${pt.hsba}` : '',
@@ -2522,6 +2552,11 @@
                                         ${escapeHtml(ses.milestone || 'Cập nhật diễn tiến')}
                                     </span>
                                     <span class="text-xs font-semibold text-slate-500">${escapeHtml(ses.date || '')}</span>
+                                    <button onclick="openEditSessionDateModal('${pt.id}', '${ses.id}')" title="Sửa ngày giờ đợt chụp này"
+                                        class="px-2 py-0.5 rounded-md bg-amber-50 hover:bg-amber-100 text-amber-700 border border-amber-200 text-[10px] font-bold flex items-center gap-1 transition">
+                                        <i data-lucide="calendar" class="w-3 h-3"></i>
+                                        <span>Sửa ngày</span>
+                                    </button>
                                 </div>
                                 <p class="text-[11px] text-slate-500 mt-1">
                                     Cập nhật bởi: <strong class="text-slate-700">${escapeHtml(ses.updatedByName || getDoctorName(pt.doctorId))}</strong>
@@ -2560,9 +2595,15 @@
                                             ${needFetchVid ? renderCircularProgressHtml(progDomId, 'Đang tải video') : ''}
                                             <video id="vid-el-${progDomId}"
                                                 ${isLocalVid ? `src="${ph.dataUrl}"` : (cachedVid ? `src="${cachedVid}"` : `data-drive-url="${escapeHtml(ph.dataUrl)}"`)}
-                                                controls playsinline preload="metadata"
+                                                playsinline preload="metadata"
                                                 onloadeddata="updateMediaCircleProgress('${progDomId}', 100)"
-                                                class="w-full h-full object-contain"></video>
+                                                onclick="openVideoLightbox(this, '${escapeHtml(ph.dataUrl)}', '${escapeHtml(caption)}')"
+                                                class="w-full h-full object-contain cursor-pointer"></video>
+                                            <button onclick="openVideoLightbox(document.getElementById('vid-el-${progDomId}'), '${escapeHtml(ph.dataUrl)}', '${escapeHtml(caption)}')"
+                                                title="Phóng to video toàn màn hình"
+                                                class="absolute bottom-1.5 right-1.5 p-1.5 rounded-lg bg-black/75 hover:bg-indigo-600 text-white transition z-20">
+                                                <i data-lucide="maximize-2" class="w-3.5 h-3.5"></i>
+                                            </button>
                                             <span class="absolute top-1.5 left-1.5 px-2 py-0.5 rounded bg-indigo-600/90 text-white text-[10px] font-bold pointer-events-none z-20">Video</span>
                                             ${isAdminUser() ? `
                                                 <button onclick="requestDeletePhoto('${pt.id}', '${ses.id}', '${ph.id}')" title="Xóa video này"
@@ -2902,97 +2943,76 @@
             }
             const btn = document.getElementById('btn-export-pptx');
             if (btn) btn.disabled = true;
-            setGlobalProgress(5, 'Đang khởi tạo file PowerPoint giao ban...', 15);
-
+            setGlobalProgress(10, 'Đang chuẩn bị slide PowerPoint...', 40);
             try {
                 const pptx = new PptxGenJS();
                 pptx.layout = 'LAYOUT_WIDE';
-
-                for (let idx = 0; idx < state.briefingList.length; idx++) {
-                    const pt = state.briefingList[idx];
-                    const slidePct = Math.round(10 + ((idx + 0.5) / state.briefingList.length) * 80);
-                    setGlobalProgress(slidePct, `Đang đóng gói slide ${idx + 1}/${state.briefingList.length}: ${pt.name}...`);
-
+                for (let sIdx = 0; sIdx < state.briefingList.length; sIdx++) {
+                    const pt = state.briefingList[sIdx];
                     const slide = pptx.addSlide();
                     slide.background = { color: 'F8FAFC' };
-
-                    slide.addShape(pptx.ShapeType.rect, { x: 0, y: 0, w: 13.33, h: 0.55, fill: { color: '0F172A' } });
-                    slide.addText('GIAO BAN ĐIỀU TRỊ VẾT THƯƠNG', { x: 0.4, y: 0.1, w: 8, h: 0.35, fontSize: 13, bold: true, color: '38BDF8' });
-                    slide.addText(formatDateVN(new Date()), { x: 10.5, y: 0.1, w: 2.4, h: 0.35, fontSize: 12, color: 'CBD5E1', align: 'right' });
-
-                    slide.addText(`${pt.name}${pt.birthYear ? ' (SN ' + pt.birthYear + ')' : ''}`, { x: 0.4, y: 0.7, w: 5.2, h: 0.45, fontSize: 20, bold: true, color: '0F172A' });
-                    slide.addText(`Giường: ${pt.bed || '—'}  |  HSBA: ${pt.hsba || '—'}  |  BS: ${getDoctorName(pt.doctorId)}`, { x: 0.4, y: 1.15, w: 5.2, h: 0.35, fontSize: 12, bold: true, color: '0284C7' });
-
-                    slide.addShape(pptx.ShapeType.roundRect, { x: 0.4, y: 1.6, w: 5.1, h: 1.35, fill: { color: 'FFFFFF' }, line: { color: 'CBD5E1', width: 1 } });
-                    slide.addText('CHẨN ĐOÁN:', { x: 0.55, y: 1.7, w: 4.8, h: 0.25, fontSize: 10, bold: true, color: '64748B' });
-                    slide.addText(pt.diagnosis || 'Chưa cập nhật chẩn đoán', { x: 0.55, y: 1.98, w: 4.8, h: 0.85, fontSize: 13, color: '1E293B', valign: 'top' });
-
-                    const sessions = pt.sessions || [];
-                    const latestSes = sessions[sessions.length - 1];
-                    const statusText = latestSes
-                        ? [
-                            `Mốc: ${latestSes.milestone || ''} (${latestSes.date || ''})`,
-                            latestSes.statuses?.length ? `Tình trạng: ${latestSes.statuses.join(', ')}` : '',
-                            latestSes.methods?.length ? `Xử trí: ${latestSes.methods.join(', ')}` : '',
-                            latestSes.note ? `Ghi chú: ${latestSes.note}` : ''
-                        ].filter(Boolean).join('\n')
-                        : 'Chưa có đợt đánh giá';
-
-                    slide.addShape(pptx.ShapeType.roundRect, { x: 0.4, y: 3.1, w: 5.1, h: 2.1, fill: { color: 'FFFFFF' }, line: { color: 'CBD5E1', width: 1 } });
-                    slide.addText('DIỄN TIẾN LÂM SÀNG MỚI NHẤT:', { x: 0.55, y: 3.2, w: 4.8, h: 0.25, fontSize: 10, bold: true, color: '0284C7' });
-                    slide.addText(statusText, { x: 0.55, y: 3.48, w: 4.8, h: 1.6, fontSize: 11.5, color: '334155', valign: 'top' });
-
-                    slide.addShape(pptx.ShapeType.roundRect, { x: 0.4, y: 5.35, w: 5.1, h: 1.75, fill: { color: 'FEF3C7' }, line: { color: 'F59E0B', width: 1 } });
-                    slide.addText('CHỈ ĐẠO / HƯỚNG XỬ TRÍ GIAO BAN:', { x: 0.55, y: 5.45, w: 4.8, h: 0.25, fontSize: 10, bold: true, color: 'B45309' });
-                    slide.addText(pt.directive || 'Chưa có ghi chú chỉ đạo', { x: 0.55, y: 5.75, w: 4.8, h: 1.25, fontSize: 12.5, bold: true, color: '78350F', valign: 'top' });
-
-                    const photosToEmbed = [];
-                    if (latestSes && latestSes.photos?.length) {
-                        for (let i = 0; i < Math.min(4, latestSes.photos.length); i++) {
-                            const ph = latestSes.photos[i];
-                            if (isVideoMediaItem(ph)) continue;
-                            let base64Img = ph.dataUrl && ph.dataUrl.startsWith('data:image') ? ph.dataUrl : '';
-                            if (!base64Img) {
-                                const fid = extractDriveFileId(ph.dataUrl);
-                                if (fid) base64Img = await getOrFetchPhotoDataUrl(fid);
-                            }
-                            if (base64Img && base64Img.startsWith('data:image')) {
-                                photosToEmbed.push({ data: base64Img, label: `${latestSes.milestone || 'Mới nhất'} - Góc ${i + 1}` });
-                            }
-                        }
-                    }
-
-                    if (photosToEmbed.length === 0) {
-                        slide.addShape(pptx.ShapeType.roundRect, { x: 5.8, y: 0.75, w: 7.1, h: 6.35, fill: { color: 'E2E8F0' } });
-                        slide.addText('Chưa có hình ảnh vết thương', { x: 5.8, y: 3.6, w: 7.1, h: 0.5, fontSize: 16, bold: true, color: '64748B', align: 'center' });
-                    } else if (photosToEmbed.length === 1) {
-                        slide.addImage({ data: photosToEmbed[0].data, x: 5.8, y: 0.75, w: 7.1, h: 5.9, sizing: { type: 'contain', w: 7.1, h: 5.9 } });
-                        slide.addText(photosToEmbed[0].label, { x: 5.8, y: 6.72, w: 7.1, h: 0.35, fontSize: 12, bold: true, color: '0F172A', align: 'center' });
-                    } else {
-                        const positions = [
-                            { x: 5.8, y: 0.75, w: 3.45, h: 2.75 },
-                            { x: 9.45, y: 0.75, w: 3.45, h: 2.75 },
-                            { x: 5.8, y: 4.0, w: 3.45, h: 2.75 },
-                            { x: 9.45, y: 4.0, w: 3.45, h: 2.75 }
-                        ];
-                        photosToEmbed.forEach((item, idx) => {
-                            const pos = positions[idx];
-                            slide.addImage({ data: item.data, x: pos.x, y: pos.y, w: pos.w, h: pos.h, sizing: { type: 'contain', w: pos.w, h: pos.h } });
-                            slide.addText(item.label, { x: pos.x, y: pos.y + pos.h + 0.04, w: pos.w, h: 0.28, fontSize: 10.5, bold: true, color: '1E293B', align: 'center' });
-                        });
-                    }
+                    slide.addText(`${pt.name}${pt.birthYear ? ' (' + formatBirthDateVN(pt.birthYear) + ')' : ''}`, { x: 0.4, y: 0.4, w: 12.5, h: 0.5, fontSize: 20, bold: true, color: '0F172A' });
+                    slide.addText(`Giường: ${pt.bed || '—'} | HSBA: ${pt.hsba || '—'} | BS: ${getDoctorName(pt.doctorId)}`, { x: 0.4, y: 0.9, w: 12.5, h: 0.35, fontSize: 12, color: '0284C7' });
+                    slide.addText(`Chẩn đoán: ${pt.diagnosis || '—'}`, { x: 0.4, y: 1.35, w: 12.5, h: 0.6, fontSize: 13, color: '1E293B' });
+                    setGlobalProgress(Math.round(15 + ((sIdx + 1) / state.briefingList.length) * 80), `Đang xuất slide ${sIdx + 1}/${state.briefingList.length}...`);
                 }
-
-                setGlobalProgress(95, 'Đang xuất tệp PowerPoint (.pptx)...');
                 await pptx.writeFile({ fileName: `Giao_Ban_Vet_Thuong_${new Date().toISOString().slice(0, 10)}.pptx` });
-                hideGlobalProgress(400);
-                showToast('Đã xuất xong file PowerPoint đầy đủ hình ảnh!', 'success');
+                showToast('Đã xuất file PowerPoint giao ban!', 'success');
             } catch (err) {
-                hideGlobalProgress(200);
                 showToast('Lỗi khi xuất PowerPoint: ' + err.message, 'error');
             } finally {
                 if (btn) btn.disabled = false;
+                hideGlobalProgress(350);
             }
+        }
+
+        // ================= EDIT SESSION DATE =================
+        let editingSessionCtx = null;
+
+        function openEditSessionDateModal(patientId, sessionId) {
+            const pt = state.patients.find(p => p.id === patientId);
+            const ses = pt && (pt.sessions || []).find(s => s.id === sessionId);
+            if (!ses) return;
+
+            editingSessionCtx = { patientId, sessionId };
+            const dt = ses.timestamp ? new Date(ses.timestamp) : new Date();
+            document.getElementById('edit-ses-datetime').value = toDateTimeLocalValue(isNaN(dt.getTime()) ? new Date() : dt);
+            document.getElementById('edit-session-date-modal').classList.remove('hidden');
+            lucide.createIcons();
+        }
+
+        async function saveEditedSessionDate() {
+            if (!editingSessionCtx) return;
+            const pt = state.patients.find(p => p.id === editingSessionCtx.patientId);
+            const ses = pt && (pt.sessions || []).find(s => s.id === editingSessionCtx.sessionId);
+            if (!pt || !ses) return;
+
+            const rawVal = document.getElementById('edit-ses-datetime').value;
+            if (!rawVal) {
+                showToast('Vui lòng chọn ngày giờ hợp lệ', 'error');
+                return;
+            }
+            const newDate = new Date(rawVal);
+            if (isNaN(newDate.getTime())) {
+                showToast('Ngày giờ không hợp lệ', 'error');
+                return;
+            }
+
+            ses.timestamp = newDate.getTime();
+            ses.date = formatDateTimeVN(newDate);
+            pt.sessions.sort((a, b) => (a.timestamp || 0) - (b.timestamp || 0));
+            pt.updatedAt = Date.now();
+
+            await saveLocalData();
+            updateStats();
+            renderPatientsGrid();
+            closeModal('edit-session-date-modal');
+            if (!document.getElementById('detail-modal').classList.contains('hidden')) {
+                openPatientDetail(pt.id);
+            }
+            pushPatientToGoogleCloud(pt, 'savePatient');
+            showToast('Đã cập nhật lại ngày giờ đợt chụp!', 'success');
+            editingSessionCtx = null;
         }
 
         // ================= FULLSCREEN LIGHTBOX & CANVAS DRAWING =================
@@ -3002,8 +3022,16 @@
             state.lbCurrentStroke = null;
 
             const img = document.getElementById('lb-image');
+            const vid = document.getElementById('lb-video');
+            const canvas = document.getElementById('lb-canvas');
             const loadBadge = document.getElementById('lb-loading-badge');
             const loadPct = document.getElementById('lb-loading-pct');
+
+            if (vid) { vid.pause(); vid.classList.add('hidden'); vid.removeAttribute('src'); }
+            if (img) img.classList.remove('hidden');
+            if (canvas) canvas.classList.remove('hidden');
+            document.querySelectorAll('.lb-draw-tool').forEach(el => el.classList.remove('hidden'));
+
             img.dataset.retryStep = '0';
 
             if (!rawUrl.startsWith('data:image')) {
@@ -3022,7 +3050,44 @@
             lucide.createIcons();
         }
 
+        function openVideoLightbox(sourceVideoEl, rawUrl, caption = '') {
+            const fid = extractDriveFileId(rawUrl);
+            const resolvedSrc = (sourceVideoEl && sourceVideoEl.src)
+                ? sourceVideoEl.src
+                : (rawUrl && rawUrl.startsWith('data:video') ? rawUrl : (fid && state.photoDataCache[fid] ? state.photoDataCache[fid] : ''));
+
+            state.lbPhotoUrl = resolvedSrc || rawUrl;
+
+            const img = document.getElementById('lb-image');
+            const vid = document.getElementById('lb-video');
+            const canvas = document.getElementById('lb-canvas');
+            const loadBadge = document.getElementById('lb-loading-badge');
+
+            if (img) img.classList.add('hidden');
+            if (canvas) canvas.classList.add('hidden');
+            if (loadBadge) loadBadge.classList.add('hidden');
+            document.querySelectorAll('.lb-draw-tool').forEach(el => el.classList.add('hidden'));
+
+            if (vid) {
+                vid.classList.remove('hidden');
+                if (resolvedSrc) {
+                    vid.src = resolvedSrc;
+                    vid.play().catch(() => {});
+                } else if (fid) {
+                    getOrFetchPhotoDataUrl(fid).then(dataUrl => {
+                        if (dataUrl) { vid.src = dataUrl; vid.play().catch(() => {}); }
+                    });
+                }
+            }
+
+            document.getElementById('lb-caption').textContent = caption || 'Xem video toàn màn hình';
+            document.getElementById('lightbox-modal').classList.remove('hidden');
+            lucide.createIcons();
+        }
+
         function closeBriefingLightbox() {
+            const vid = document.getElementById('lb-video');
+            if (vid) { vid.pause(); vid.removeAttribute('src'); }
             document.getElementById('lightbox-modal').classList.add('hidden');
         }
 
@@ -3123,18 +3188,20 @@
         function clearLightboxCanvas() { state.lbStrokes = []; redrawLightboxCanvas(); }
 
         function shareOrSaveCurrentLightboxPhoto() {
-            const img = document.getElementById('lb-image');
-            if (!img?.src) return;
+            const vid = document.getElementById('lb-video');
+            const isVideoVisible = vid && !vid.classList.contains('hidden') && vid.src;
+            const mediaSrc = isVideoVisible ? vid.src : document.getElementById('lb-image')?.src;
+            if (!mediaSrc) return;
             try {
                 const a = document.createElement('a');
-                a.href = img.src;
-                a.download = `Vet_Thuong_${Date.now()}.jpg`;
+                a.href = mediaSrc;
+                a.download = isVideoVisible ? `Video_Lam_Sang_${Date.now()}.webm` : `Vet_Thuong_${Date.now()}.jpg`;
                 a.target = '_blank';
                 document.body.appendChild(a);
                 a.click();
                 a.remove();
             } catch (e) {
-                window.open(img.src, '_blank');
+                window.open(mediaSrc, '_blank');
             }
         }
 
@@ -3158,6 +3225,7 @@
 
         function initPrivacyCanvasEvents() {
             const canvas = document.getElementById('privacy-canvas');
+            if (!canvas) return;
             const ctx = canvas.getContext('2d');
             let painting = false;
 
@@ -3248,6 +3316,22 @@
             return `${formatDateVN(d)} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
         }
 
+        function formatBirthDateVN(val) {
+            const s = String(val || '').trim();
+            if (!s) return '';
+            const m = s.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+            if (m) return `${m[3]}/${m[2]}/${m[1]}`;
+            return s;
+        }
+
+        function normalizeBirthDateInput(val) {
+            const s = String(val || '').trim();
+            if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
+            const vn = s.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
+            if (vn) return `${vn[3]}-${vn[2]}-${vn[1]}`;
+            return '';
+        }
+
         function showToast(message, type = 'info') {
             const container = document.getElementById('toast-container');
             const toast = document.createElement('div');
@@ -3261,6 +3345,7 @@
         document.addEventListener('keydown', (e) => {
             if (e.key === 'Escape') {
                 if (!document.getElementById('lightbox-modal').classList.contains('hidden')) return closeBriefingLightbox();
+                if (!document.getElementById('edit-session-date-modal').classList.contains('hidden')) return closeModal('edit-session-date-modal');
                 if (!document.getElementById('privacy-redact-modal').classList.contains('hidden')) return closeModal('privacy-redact-modal');
                 if (!document.getElementById('delete-patient-modal').classList.contains('hidden')) return closeModal('delete-patient-modal');
                 if (!document.getElementById('briefing-modal').classList.contains('hidden')) return closeBriefingMode();
