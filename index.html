@@ -740,6 +740,14 @@
                     <i data-lucide="download" class="w-3.5 h-3.5"></i>
                     <span>Lưu vào máy</span>
                 </button>
+                <button onclick="closeBriefingLightbox()"
+                    class="px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold flex items-center gap-1">
+                    <i data-lucide="x" class="w-3.5 h-3.5"></i>
+                    <span>Đóng (ESC)</span>
+                </button>
+            </div>
+        </div>
+
         <div class="flex-1 relative flex items-center justify-center overflow-hidden p-2 select-none" id="lb-viewport">
             <button onclick="navigateLightbox(-1)" id="lb-nav-prev" title="Ảnh trước (←)"
                 class="hidden absolute left-3 top-1/2 -translate-y-1/2 z-30 w-10 h-10 sm:w-12 sm:h-12 rounded-full bg-slate-900/75 hover:bg-indigo-600 text-white border border-slate-700 flex items-center justify-center shadow-lg transition active:scale-95">
